@@ -1,5 +1,5 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { Role } from "@prisma/client";
 import { db } from "./db";
@@ -10,6 +10,7 @@ import {
   type AccessCheckOptions,
   type AuthenticatedActor,
 } from "./rbac";
+import { ServiceError } from "./validators/admin";
 import { getPortalPathForRole } from "./utils";
 
 const SEED_CLERK_PREFIX = "seed_";
@@ -175,7 +176,8 @@ export async function requirePortalActor(
  * Converts AuthError or unexpected errors into a consistent JSON API response.
  */
 export function handleApiError(error: unknown) {
-  if (error instanceof AuthError) {
+  unstable_rethrow(error);
+  if (error instanceof AuthError || error instanceof ServiceError) {
     return NextResponse.json(
       { error: error.message, code: error.code },
       { status: error.statusCode }

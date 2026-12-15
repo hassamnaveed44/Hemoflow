@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { PortalShell } from "@/components/portal-shell";
 import { requirePortalActor } from "@/lib/auth";
@@ -65,17 +66,20 @@ export default async function AdminPortalPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <Link
+            href="/admin/verification"
+            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-amber-300"
+          >
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Pending Verification
             </p>
             <p className="mt-2 text-3xl font-bold text-amber-700">
               {pendingFacilities}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Awaiting licence review (Slice 2)
+            <p className="mt-1 text-xs font-medium text-amber-800">
+              Open verification queue →
             </p>
-          </div>
+          </Link>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">

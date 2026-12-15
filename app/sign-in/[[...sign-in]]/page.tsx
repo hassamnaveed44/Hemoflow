@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { SignIn, SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
@@ -94,17 +95,25 @@ async function SignInContent({
               <p className="font-semibold">Hemoflow Profile Not Linked</p>
               <p className="text-xs text-amber-800 leading-relaxed">
                 Your Clerk session is active, but no matching Hemoflow account
-                was found in the database. Sign out to use a seeded demo email,
-                or complete registration once the registration slice is enabled.
+                was found in the database. Complete your onboarding profile
+                below, or sign out to use a seeded demo account.
               </p>
-              <SignOutButton redirectUrl="/sign-in">
-                <button
-                  type="button"
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/register"
+                  className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 transition-colors"
                 >
-                  Sign out
-                </button>
-              </SignOutButton>
+                  Complete Registration →
+                </Link>
+                <SignOutButton redirectUrl="/sign-in">
+                  <button
+                    type="button"
+                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
+                  >
+                    Sign out
+                  </button>
+                </SignOutButton>
+              </div>
             </div>
           </div>
         </div>
