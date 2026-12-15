@@ -1,0 +1,245 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  INDIVIDUAL
+  HOSPITAL_ADMIN
+  BLOOD_BANK_ADMIN
+  PLATFORM_ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum FacilityType {
+  HOSPITAL
+  BLOOD_BANK
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum BloodGroup {
+  O_POSITIVE
+  O_NEGATIVE
+  A_POSITIVE
+  A_NEGATIVE
+  B_POSITIVE
+  B_NEGATIVE
+  AB_POSITIVE
+  AB_NEGATIVE
+}
+
+enum BloodComponent {
+  WHOLE_BLOOD
+  PACKED_RED_CELLS
+  FRESH_FROZEN_PLASMA
+  PLATELETS
+}
+
+enum UnitStatus {
+  COLLECTED
+  STORED
+  RESERVED
+  ISSUED
+  USED
+  EXPIRED
+  DISCARDED
+}
+
+enum Urgency {
+  CRITICAL
+  URGENT
+  STANDARD
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  FULFILLED
+}
+
+model User {
+  id            String        @id @default(cuid())
+  clerkId       String        @unique
+  name          String
+  email         String        @unique
+  role          Role
+  status        AccountStatus @default(ACTIVE)
+  emailVerified Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  facility      Facility?
+  donorProfile  DonorProfile?
+  requests      BloodRequest[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Facility {
+  id                 String             @id @default(cuid())
+  name               String
+  type               FacilityType
+  licenceNo          String             @unique
+  city               String
+  address            String
+  latitude           Float?
+  longitude          Float?
+  verificationStatus VerificationStatus @default(PENDING)
+  rejectionReason    String?
+  adminId            String             @unique
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  admin           User             @relation(fields: [adminId], references: [id])
+  bloodUnits      BloodUnit[]
+  requests        BloodRequest[]
+  donationRecords DonationRecord[]
+  donationDrives  DonationDrive[]
+
+  @@index([verificationStatus])
+}
+
+model DonorProfile {
+  id               String     @id @default(cuid())
+  userId           String     @unique
+  bloodGroup       BloodGroup
+  weightKg         Float?
+  dateOfBirth      DateTime?
+  lastDonationDate DateTime?
+  city             String?
+  address          String?
+  latitude         Float?
+  longitude        Float?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id])
+  consents  ConsentRecord[]
+  donations DonationRecord[]
+}
+
+model ConsentRecord {
+  id          String    @id @default(cuid())
+  donorId     String
+  grantedAt   DateTime  @default(now())
+  withdrawnAt DateTime?
+
+  donor DonorProfile @relation(fields: [donorId], references: [id])
+
+  @@index([donorId, withdrawnAt])
+}
+
+model DonationRecord {
+  id         String   @id @default(cuid())
+  donorId    String
+  facilityId String
+  donatedOn  DateTime
+  volumeMl   Int
+  createdAt  DateTime @default(now())
+
+  donor    DonorProfile @relation(fields: [donorId], references: [id])
+  facility Facility     @relation(fields: [facilityId], references: [id])
+
+  @@index([donorId])
+  @@index([facilityId])
+}
+
+model BloodUnit {
+  id             String         @id @default(cuid())
+  unitCode       String         @unique
+  facilityId     String
+  bloodGroup     BloodGroup
+  component      BloodComponent
+  collectionDate DateTime
+  expiryDate     DateTime
+  status         UnitStatus     @default(STORED)
+  requestId      String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  facility Facility      @relation(fields: [facilityId], references: [id])
+  request  BloodRequest? @relation(fields: [requestId], references: [id])
+
+  @@index([facilityId, bloodGroup, component, status, expiryDate])
+  @@index([requestId])
+}
+
+model BloodRequest {
+  id            String         @id @default(cuid())
+  requestCode   String         @unique
+  requesterId   String
+  facilityId    String
+  bloodGroup    BloodGroup
+  component     BloodComponent
+  unitsRequired Int
+  urgency       Urgency
+  status        RequestStatus  @default(PENDING)
+  reason        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  requester     User        @relation(fields: [requesterId], references: [id])
+  facility      Facility    @relation(fields: [facilityId], references: [id])
+  reservedUnits BloodUnit[]
+
+  @@index([facilityId, status])
+  @@index([requesterId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String
+  details   Json?
+  timestamp DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([timestamp])
+}
+
+model DonationDrive {
+  id         String   @id @default(cuid())
+  facilityId String
+  title      String
+  date       DateTime
+  venue      String
+  createdAt  DateTime @default(now())
+
+  facility Facility @relation(fields: [facilityId], references: [id])
+
+  @@index([facilityId])
+}
