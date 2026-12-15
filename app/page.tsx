@@ -67,13 +67,21 @@ export default async function LandingPage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
-              <Link
-                href="/sign-in"
-                className="inline-flex items-center gap-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-rose-800"
-              >
-                Sign In
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              <>
+                <Link
+                  href="/sign-in"
+                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/register"
+                  className="inline-flex items-center gap-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-rose-800"
+                >
+                  Register
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -105,12 +113,14 @@ export default async function LandingPage() {
                 {session.state === "ACTIVE" ? "Continue to Portal" : "Sign In to Portal"}
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="#roles"
-                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                Explore Role Portals
-              </a>
+              {session.state !== "ACTIVE" ? (
+                <Link
+                  href="/register"
+                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  Register Facility or Donor
+                </Link>
+              ) : null}
             </div>
           </div>
 

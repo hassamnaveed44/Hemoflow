@@ -43,8 +43,8 @@ function getNavForRole(role: Role): NavItem[] {
     case "PLATFORM_ADMIN":
       return [
         { label: "Platform Overview", href: "/admin", icon: "dashboard" },
-        { label: "Verification Queue", href: "/admin/verification", icon: "verification", upcoming: true },
-        { label: "Accounts & Audit", href: "/admin/accounts", icon: "accounts", upcoming: true },
+        { label: "Verification Queue", href: "/admin/verification", icon: "verification" },
+        { label: "Accounts & Audit", href: "/admin/accounts", icon: "accounts" },
       ];
   }
 }
