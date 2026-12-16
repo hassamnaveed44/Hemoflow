@@ -7,6 +7,8 @@ import {
   BloodGroup,
   BloodComponent,
   UnitStatus,
+  Urgency,
+  RequestStatus,
 } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -313,6 +315,51 @@ async function main() {
       where: { unitCode: unit.unitCode },
       update: {},
       create: unit,
+    });
+  }
+
+  // 8. Seed demo blood requests covering PENDING (sufficient & insufficient stock) and REJECTED
+  const demoRequests = [
+    {
+      requestCode: "R-1042",
+      requesterId: individualUser.id,
+      facilityId: gujratHospital.id,
+      bloodGroup: BloodGroup.O_NEGATIVE,
+      component: BloodComponent.PACKED_RED_CELLS,
+      unitsRequired: 2,
+      urgency: Urgency.CRITICAL,
+      status: RequestStatus.PENDING,
+      reason: null,
+    },
+    {
+      requestCode: "R-1044",
+      requesterId: individualUser.id,
+      facilityId: gujratHospital.id,
+      bloodGroup: BloodGroup.AB_NEGATIVE,
+      component: BloodComponent.PACKED_RED_CELLS,
+      unitsRequired: 2,
+      urgency: Urgency.URGENT,
+      status: RequestStatus.PENDING,
+      reason: null,
+    },
+    {
+      requestCode: "R-1041",
+      requesterId: individualUser.id,
+      facilityId: alShifaBank.id,
+      bloodGroup: BloodGroup.O_NEGATIVE,
+      component: BloodComponent.PACKED_RED_CELLS,
+      unitsRequired: 1,
+      urgency: Urgency.STANDARD,
+      status: RequestStatus.REJECTED,
+      reason: "unavailable",
+    },
+  ];
+
+  for (const req of demoRequests) {
+    await prisma.bloodRequest.upsert({
+      where: { requestCode: req.requestCode },
+      update: {},
+      create: req,
     });
   }
 
