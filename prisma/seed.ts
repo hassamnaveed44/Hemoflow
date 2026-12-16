@@ -5,6 +5,8 @@ import {
   FacilityType,
   VerificationStatus,
   BloodGroup,
+  BloodComponent,
+  UnitStatus,
 } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -266,6 +268,53 @@ async function main() {
       emailVerified: true,
     },
   });
+
+  // 7. Seed demo blood units for verified facilities (idempotent by unitCode)
+  const addDays = (days: number) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + days);
+    return d;
+  };
+
+  const demoUnits: Array<{
+    unitCode: string;
+    facilityId: string;
+    bloodGroup: BloodGroup;
+    component: BloodComponent;
+    collectionDate: Date;
+    expiryDate: Date;
+    status: UnitStatus;
+  }> = [
+    // Gujrat City Hospital (O- low stock: 3 usable units; O+ healthy: 6 units; others varied)
+    { unitCode: "HF-GCH-DEMO-001", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-39), expiryDate: addDays(3), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-002", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-32), expiryDate: addDays(10), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-003", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-12), expiryDate: addDays(30), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-004", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_POSITIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-10), expiryDate: addDays(32), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-005", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_POSITIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-8), expiryDate: addDays(34), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-006", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_POSITIVE, component: BloodComponent.WHOLE_BLOOD, collectionDate: addDays(-6), expiryDate: addDays(29), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-007", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_POSITIVE, component: BloodComponent.WHOLE_BLOOD, collectionDate: addDays(-4), expiryDate: addDays(31), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-008", facilityId: gujratHospital.id, bloodGroup: BloodGroup.O_POSITIVE, component: BloodComponent.FRESH_FROZEN_PLASMA, collectionDate: addDays(-20), expiryDate: addDays(345), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-009", facilityId: gujratHospital.id, bloodGroup: BloodGroup.A_POSITIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-38), expiryDate: addDays(4), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-010", facilityId: gujratHospital.id, bloodGroup: BloodGroup.A_POSITIVE, component: BloodComponent.PLATELETS, collectionDate: addDays(-3), expiryDate: addDays(2), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-011", facilityId: gujratHospital.id, bloodGroup: BloodGroup.B_POSITIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-15), expiryDate: addDays(27), status: UnitStatus.STORED },
+    { unitCode: "HF-GCH-DEMO-012", facilityId: gujratHospital.id, bloodGroup: BloodGroup.AB_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-45), expiryDate: addDays(-3), status: UnitStatus.EXPIRED },
+    { unitCode: "HF-GCH-DEMO-013", facilityId: gujratHospital.id, bloodGroup: BloodGroup.A_NEGATIVE, component: BloodComponent.WHOLE_BLOOD, collectionDate: addDays(0), expiryDate: addDays(35), status: UnitStatus.COLLECTED },
+
+    // Al-Shifa Blood Bank (well-stocked reference facility)
+    { unitCode: "HF-ASB-DEMO-001", facilityId: alShifaBank.id, bloodGroup: BloodGroup.O_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-10), expiryDate: addDays(32), status: UnitStatus.STORED },
+    { unitCode: "HF-ASB-DEMO-002", facilityId: alShifaBank.id, bloodGroup: BloodGroup.O_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-9), expiryDate: addDays(33), status: UnitStatus.STORED },
+    { unitCode: "HF-ASB-DEMO-003", facilityId: alShifaBank.id, bloodGroup: BloodGroup.AB_NEGATIVE, component: BloodComponent.PACKED_RED_CELLS, collectionDate: addDays(-7), expiryDate: addDays(35), status: UnitStatus.STORED },
+    { unitCode: "HF-ASB-DEMO-004", facilityId: alShifaBank.id, bloodGroup: BloodGroup.AB_NEGATIVE, component: BloodComponent.FRESH_FROZEN_PLASMA, collectionDate: addDays(-14), expiryDate: addDays(351), status: UnitStatus.STORED },
+    { unitCode: "HF-ASB-DEMO-005", facilityId: alShifaBank.id, bloodGroup: BloodGroup.B_NEGATIVE, component: BloodComponent.PLATELETS, collectionDate: addDays(-4), expiryDate: addDays(1), status: UnitStatus.STORED },
+  ];
+
+  for (const unit of demoUnits) {
+    await prisma.bloodUnit.upsert({
+      where: { unitCode: unit.unitCode },
+      update: {},
+      create: unit,
+    });
+  }
 
   // Initial seed audit log (idempotent)
   const existingSeedAudit = await prisma.auditLog.findFirst({
