@@ -29,8 +29,8 @@ function getNavForRole(role: Role): NavItem[] {
     case "INDIVIDUAL":
       return [
         { label: "Dashboard", href: "/donor", icon: "dashboard" },
+        { label: "Donor Profile", href: "/donor/profile", icon: "profile" },
         { label: "New Request", href: "/donor/requests/new", icon: "new-request" },
-        { label: "Donor Profile", href: "/donor/profile", icon: "profile", upcoming: true },
       ];
     case "HOSPITAL_ADMIN":
     case "BLOOD_BANK_ADMIN":

@@ -5,6 +5,7 @@ import { RequestStatusBadge, UrgencyBadge } from "@/components/request-badges";
 import { requirePortalActor } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { BLOOD_GROUP_LABELS, COMPONENT_LABELS } from "@/lib/utils";
+import { evaluateDonorEligibility } from "@/lib/validators/donor";
 
 export default async function DonorPortalPage() {
   const actor = await requirePortalActor(["INDIVIDUAL"]);
@@ -29,6 +30,7 @@ export default async function DonorPortalPage() {
   ]);
 
   const hasActiveConsent = (donorProfile?.consents.length ?? 0) > 0;
+  const eligibility = evaluateDonorEligibility(donorProfile);
 
   return (
     <PortalShell
@@ -65,7 +67,7 @@ export default async function DonorPortalPage() {
         <div className="grid gap-5 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Blood Group
+              Blood Group &amp; Eligibility
             </p>
             <p className="mt-2 text-2xl font-bold text-rose-700">
               {donorProfile
@@ -73,7 +75,18 @@ export default async function DonorPortalPage() {
                 : "Not set"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {donorProfile?.city ?? "Profile location pending"}
+              {eligibility.isEligible
+                ? "Preliminary eligible"
+                : eligibility.status === "NOT_ELIGIBLE"
+                  ? "Preliminary not eligible"
+                  : "Complete profile for check"}{" "}
+              ·{" "}
+              <Link
+                href="/donor/profile"
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Edit profile →
+              </Link>
             </p>
           </div>
 
