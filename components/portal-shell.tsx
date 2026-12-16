@@ -29,16 +29,16 @@ function getNavForRole(role: Role): NavItem[] {
     case "INDIVIDUAL":
       return [
         { label: "Dashboard", href: "/donor", icon: "dashboard" },
+        { label: "New Request", href: "/donor/requests/new", icon: "new-request" },
         { label: "Donor Profile", href: "/donor/profile", icon: "profile", upcoming: true },
-        { label: "New Request", href: "/donor/requests/new", icon: "new-request", upcoming: true },
       ];
     case "HOSPITAL_ADMIN":
     case "BLOOD_BANK_ADMIN":
       return [
         { label: "Facility Overview", href: "/facility", icon: "dashboard" },
         { label: "Unit Inventory", href: "/facility/inventory", icon: "inventory" },
-        { label: "Incoming Requests", href: "/facility/requests", icon: "requests", upcoming: true },
-        { label: "Request Another Facility", href: "/facility/requests/new", icon: "new-request", upcoming: true },
+        { label: "Incoming Requests", href: "/facility/requests", icon: "requests" },
+        { label: "Request Another Facility", href: "/facility/requests/new", icon: "new-request" },
       ];
     case "PLATFORM_ADMIN":
       return [

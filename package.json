@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:concurrency": "tsx tests/request-concurrency.integration.ts",
     "db:seed": "tsx prisma/seed.ts"
   },
   "prisma": {
