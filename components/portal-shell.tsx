@@ -36,7 +36,7 @@ function getNavForRole(role: Role): NavItem[] {
     case "BLOOD_BANK_ADMIN":
       return [
         { label: "Facility Overview", href: "/facility", icon: "dashboard" },
-        { label: "Unit Inventory", href: "/facility/inventory", icon: "inventory", upcoming: true },
+        { label: "Unit Inventory", href: "/facility/inventory", icon: "inventory" },
         { label: "Incoming Requests", href: "/facility/requests", icon: "requests", upcoming: true },
         { label: "Request Another Facility", href: "/facility/requests/new", icon: "new-request", upcoming: true },
       ];
