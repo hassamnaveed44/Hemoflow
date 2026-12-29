@@ -41,6 +41,8 @@ export default async function DonorProfilePage() {
                     : null,
                   city: data.profile.city,
                   address: data.profile.address,
+                  latitude: data.profile.latitude,
+                  longitude: data.profile.longitude,
                 }
               : null
           }

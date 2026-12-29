@@ -30,15 +30,21 @@ describe("Registration & Facility Verification Rules", () => {
       licenceNo: "LIC-HBB-2026-010",
       city: "Gujrat",
       address: "GT Road, Gujrat",
+      latitude: 32.5731,
+      longitude: 74.075,
     });
     expect(validFacility.success).toBe(true);
   });
 
-  it("accepts individual registration with optional bloodGroup", () => {
+  it("accepts individual registration with location and optional bloodGroup", () => {
     const parsed = registerAccountSchema.safeParse({
       role: "INDIVIDUAL",
       name: "Ayesha Khan",
       bloodGroup: "O_NEGATIVE",
+      city: "Gujrat",
+      address: "Model Town, Gujrat",
+      latitude: 32.578,
+      longitude: 74.071,
     });
     expect(parsed.success).toBe(true);
   });

@@ -12,6 +12,8 @@ export interface ActorFacility {
   licenceNo: string;
   city: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   verificationStatus: VerificationStatus;
   rejectionReason: string | null;
 }
@@ -24,6 +26,10 @@ export interface AuthenticatedActor {
   role: Role;
   status: AccountStatus;
   emailVerified: boolean;
+  city: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
   facility: ActorFacility | null;
 }
 

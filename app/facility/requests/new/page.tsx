@@ -2,8 +2,12 @@ import { AlertTriangle } from "lucide-react";
 import { NewRequestForm } from "@/components/new-request-form";
 import { PortalShell } from "@/components/portal-shell";
 import { requirePortalActor } from "@/lib/auth";
+import { DEFAULT_SEARCH_RADIUS_KM } from "@/lib/config/locations";
 import { FACILITY_ADMIN_ROLES } from "@/lib/rbac";
-import { listVerifiedTargetFacilities } from "@/lib/services/request.service";
+import {
+  listVerifiedTargetFacilities,
+  resolveActorCoordinates,
+} from "@/lib/services/request.service";
 
 export default async function FacilityNewRequestPage() {
   const actor = await requirePortalActor(FACILITY_ADMIN_ROLES);
@@ -13,7 +17,12 @@ export default async function FacilityNewRequestPage() {
     facility?.type === "BLOOD_BANK" ? "Blood Bank" : "Hospital";
   const isVerified = facility?.verificationStatus === "VERIFIED";
 
-  const facilities = isVerified ? await listVerifiedTargetFacilities(actor) : [];
+  const [facilities, coords] = isVerified
+    ? await Promise.all([
+        listVerifiedTargetFacilities(actor, DEFAULT_SEARCH_RADIUS_KM),
+        resolveActorCoordinates(actor),
+      ])
+    : [[], null];
 
   return (
     <PortalShell
@@ -27,11 +36,11 @@ export default async function FacilityNewRequestPage() {
       <div className="space-y-6">
         <div className="border-b border-slate-200 pb-5">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Request Blood from Another Facility
+            Broadcast Request to Nearby Facilities
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Raise an inter-facility replenishment request to another verified
-            hospital or blood bank. Your own facility is excluded (BR-24).
+            Broadcast an inter-facility replenishment request to nearby verified
+            hospitals and blood banks. Your own facility is excluded (BR-24).
           </p>
         </div>
 
@@ -52,7 +61,13 @@ export default async function FacilityNewRequestPage() {
           </div>
         ) : (
           <NewRequestForm
-            facilities={facilities}
+            initialFacilities={facilities}
+            initialLocation={{
+              city: coords?.city ?? facility?.city ?? "",
+              address: facility?.address ?? "",
+              latitude: coords ? String(coords.latitude) : "",
+              longitude: coords ? String(coords.longitude) : "",
+            }}
             redirectPrefix="/facility/requests"
             isInterFacility
           />

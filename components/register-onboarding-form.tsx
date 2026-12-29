@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Droplets, HeartHandshake, Loader2 } from "lucide-react";
+import {
+  LocationPicker,
+  type LocationValue,
+} from "@/components/location-picker";
 import { BLOOD_GROUP_LABELS, cn } from "@/lib/utils";
 import { BLOOD_GROUPS } from "@/lib/validators/registration";
 
@@ -17,13 +21,13 @@ const ROLE_OPTIONS: {
   {
     value: "INDIVIDUAL",
     title: "Individual / Donor",
-    subtitle: "Personal blood group, consent, and emergency requests",
+    subtitle: "Personal blood group, consent, and nearby emergency requests",
     icon: HeartHandshake,
   },
   {
     value: "HOSPITAL_ADMIN",
     title: "Hospital Admin",
-    subtitle: "Manage hospital blood units and incoming requests",
+    subtitle: "Manage hospital blood units and nearby incoming requests",
     icon: Building2,
   },
   {
@@ -45,8 +49,12 @@ export function RegisterOnboardingForm({
   const [bloodGroup, setBloodGroup] = useState<string>("");
   const [facilityName, setFacilityName] = useState("");
   const [licenceNo, setLicenceNo] = useState("");
-  const [city, setCity] = useState("");
-  const [address, setAddress] = useState("");
+  const [location, setLocation] = useState<LocationValue>({
+    city: "",
+    address: "",
+    latitude: "",
+    longitude: "",
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +63,21 @@ export function RegisterOnboardingForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    const lat = Number(location.latitude);
+    const lng = Number(location.longitude);
+    if (
+      !location.latitude.trim() ||
+      !location.longitude.trim() ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng)
+    ) {
+      setError(
+        "Please pick an Area/City preset, click Use Current GPS, or enter Latitude and Longitude."
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -64,16 +87,20 @@ export function RegisterOnboardingForm({
               role,
               name,
               ...(bloodGroup ? { bloodGroup } : {}),
-              ...(city.trim() ? { city: city.trim() } : {}),
-              ...(address.trim() ? { address: address.trim() } : {}),
+              city: location.city.trim(),
+              address: location.address.trim(),
+              latitude: lat,
+              longitude: lng,
             }
           : {
               role,
               name,
               facilityName,
               licenceNo,
-              city,
-              address,
+              city: location.city.trim(),
+              address: location.address.trim(),
+              latitude: lat,
+              longitude: lng,
             };
 
       const res = await fetch("/api/register", {
@@ -84,7 +111,15 @@ export function RegisterOnboardingForm({
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Unable to complete registration.");
+        const fieldErrors = data.details?.fieldErrors as
+          | Record<string, string[] | undefined>
+          | undefined;
+        const firstFieldMsg = fieldErrors
+          ? Object.values(fieldErrors).flat().find(Boolean)
+          : null;
+        setError(
+          firstFieldMsg ?? data.error ?? "Unable to complete registration."
+        );
         setSubmitting(false);
         return;
       }
@@ -111,7 +146,7 @@ export function RegisterOnboardingForm({
           <span className="font-mono font-medium text-slate-700">
             {verifiedEmail ?? "from Clerk"}
           </span>
-          . Select your single account role below (BR-01).
+          . Select your single account role and location below (BR-01).
         </p>
       </div>
 
@@ -180,7 +215,7 @@ export function RegisterOnboardingForm({
         </div>
 
         {!isFacility ? (
-          <div>
+          <div className="sm:col-span-2">
             <label
               htmlFor="bloodGroup"
               className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -224,7 +259,7 @@ export function RegisterOnboardingForm({
               />
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <label
                 htmlFor="licenceNo"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -244,43 +279,18 @@ export function RegisterOnboardingForm({
             </div>
           </>
         ) : null}
-
-        <div>
-          <label
-            htmlFor="city"
-            className="block text-xs font-medium text-slate-700 mb-1.5"
-          >
-            City {isFacility ? "" : "(Optional)"}
-          </label>
-          <input
-            id="city"
-            type="text"
-            required={isFacility}
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="e.g., Gujrat"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-600 focus:outline-none focus:ring-1 focus:ring-rose-600"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor="address"
-            className="block text-xs font-medium text-slate-700 mb-1.5"
-          >
-            Address {isFacility ? "" : "(Optional)"}
-          </label>
-          <input
-            id="address"
-            type="text"
-            required={isFacility}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Street / Sector / Road"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-600 focus:outline-none focus:ring-1 focus:ring-rose-600"
-          />
-        </div>
       </div>
+
+      <LocationPicker
+        value={location}
+        onChange={setLocation}
+        required
+        addressPlaceholder={
+          isFacility
+            ? "Hospital / Blood bank street address"
+            : "Area / Sector / Street"
+        }
+      />
 
       {isFacility ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 leading-relaxed">

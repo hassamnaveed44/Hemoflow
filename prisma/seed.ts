@@ -79,6 +79,10 @@ async function main() {
       role: Role.HOSPITAL_ADMIN,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
+      city: "Gujrat",
+      address: "Bhimber Road, Gujrat (Demo Data)",
+      latitude: 32.5731,
+      longitude: 74.075,
     },
     create: {
       clerkId: "seed_hospital_verified",
@@ -87,6 +91,10 @@ async function main() {
       role: Role.HOSPITAL_ADMIN,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
+      city: "Gujrat",
+      address: "Bhimber Road, Gujrat (Demo Data)",
+      latitude: 32.5731,
+      longitude: 74.075,
     },
   });
 
@@ -97,6 +105,8 @@ async function main() {
       type: FacilityType.HOSPITAL,
       city: "Gujrat",
       address: "Bhimber Road, Gujrat (Demo Data)",
+      latitude: 32.5731,
+      longitude: 74.075,
       verificationStatus: VerificationStatus.VERIFIED,
       adminId: hospitalAdmin.id,
     },
@@ -121,6 +131,10 @@ async function main() {
       role: Role.BLOOD_BANK_ADMIN,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
+      city: "Gujrat",
+      address: "Circular Road, Gujrat (Demo Data)",
+      latitude: 32.5812,
+      longitude: 74.0825,
     },
     create: {
       clerkId: "seed_bloodbank_verified",
@@ -129,6 +143,10 @@ async function main() {
       role: Role.BLOOD_BANK_ADMIN,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
+      city: "Gujrat",
+      address: "Circular Road, Gujrat (Demo Data)",
+      latitude: 32.5812,
+      longitude: 74.0825,
     },
   });
 
@@ -139,6 +157,8 @@ async function main() {
       type: FacilityType.BLOOD_BANK,
       city: "Gujrat",
       address: "Circular Road, Gujrat (Demo Data)",
+      latitude: 32.5812,
+      longitude: 74.0825,
       verificationStatus: VerificationStatus.VERIFIED,
       adminId: bloodBankAdmin.id,
     },
@@ -205,6 +225,10 @@ async function main() {
       role: Role.INDIVIDUAL,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
+      city: "Gujrat",
+      address: "Model Town, Gujrat (Demo Data)",
+      latitude: 32.578,
+      longitude: 74.071,
     },
     create: {
       clerkId: "seed_individual_donor",
@@ -213,6 +237,10 @@ async function main() {
       role: Role.INDIVIDUAL,
       status: AccountStatus.ACTIVE,
       emailVerified: true,
+      city: "Gujrat",
+      address: "Model Town, Gujrat (Demo Data)",
+      latitude: 32.578,
+      longitude: 74.071,
     },
   });
 
@@ -228,6 +256,8 @@ async function main() {
       lastDonationDate: lastDonation,
       city: "Gujrat",
       address: "Model Town, Gujrat (Demo Data)",
+      latitude: 32.578,
+      longitude: 74.071,
     },
     create: {
       userId: individualUser.id,
@@ -318,29 +348,35 @@ async function main() {
     });
   }
 
-  // 8. Seed demo blood requests covering PENDING (sufficient & insufficient stock) and REJECTED
+  // 8. Seed demo blood requests covering PENDING broadcast and REJECTED
   const demoRequests = [
     {
       requestCode: "R-1042",
       requesterId: individualUser.id,
-      facilityId: gujratHospital.id,
+      facilityId: null,
       bloodGroup: BloodGroup.O_NEGATIVE,
       component: BloodComponent.PACKED_RED_CELLS,
       unitsRequired: 2,
       urgency: Urgency.CRITICAL,
       status: RequestStatus.PENDING,
       reason: null,
+      searchRadiusKm: 50,
+      requesterLat: 32.578,
+      requesterLng: 74.071,
     },
     {
       requestCode: "R-1044",
       requesterId: individualUser.id,
-      facilityId: gujratHospital.id,
+      facilityId: null,
       bloodGroup: BloodGroup.AB_NEGATIVE,
       component: BloodComponent.PACKED_RED_CELLS,
       unitsRequired: 2,
       urgency: Urgency.URGENT,
       status: RequestStatus.PENDING,
       reason: null,
+      searchRadiusKm: 50,
+      requesterLat: 32.578,
+      requesterLng: 74.071,
     },
     {
       requestCode: "R-1041",
@@ -352,15 +388,49 @@ async function main() {
       urgency: Urgency.STANDARD,
       status: RequestStatus.REJECTED,
       reason: "unavailable",
+      searchRadiusKm: 50,
+      requesterLat: 32.578,
+      requesterLng: 74.071,
     },
   ];
 
   for (const req of demoRequests) {
-    await prisma.bloodRequest.upsert({
+    const saved = await prisma.bloodRequest.upsert({
       where: { requestCode: req.requestCode },
       update: {},
       create: req,
     });
+
+    if (saved.status === RequestStatus.PENDING) {
+      await prisma.bloodRequestTarget.upsert({
+        where: {
+          requestId_facilityId: {
+            requestId: saved.id,
+            facilityId: gujratHospital.id,
+          },
+        },
+        update: {},
+        create: {
+          requestId: saved.id,
+          facilityId: gujratHospital.id,
+          distanceKm: 0.7,
+        },
+      });
+      await prisma.bloodRequestTarget.upsert({
+        where: {
+          requestId_facilityId: {
+            requestId: saved.id,
+            facilityId: alShifaBank.id,
+          },
+        },
+        update: {},
+        create: {
+          requestId: saved.id,
+          facilityId: alShifaBank.id,
+          distanceKm: 1.1,
+        },
+      });
+    }
   }
 
   // Initial seed audit log (idempotent)

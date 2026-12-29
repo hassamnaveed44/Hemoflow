@@ -9,7 +9,7 @@ import {
 } from "@/components/request-badges";
 import { requirePortalActor } from "@/lib/auth";
 import { getRequestDetailsForActor } from "@/lib/services/request.service";
-import { BLOOD_GROUP_LABELS, COMPONENT_LABELS } from "@/lib/utils";
+import { BLOOD_GROUP_LABELS, cn, COMPONENT_LABELS } from "@/lib/utils";
 import { ServiceError } from "@/lib/validators/admin";
 
 export default async function DonorRequestStatusPage({
@@ -61,21 +61,37 @@ export default async function DonorRequestStatusPage({
 
         {detail.status === "REJECTED" && detail.reason ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900">
-            <strong>Facility Rejection Reason:</strong> {detail.reason}
+            <strong>Unavailable / Rejection Reason:</strong> {detail.reason}
           </div>
         ) : null}
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-              Target Facility
+              {detail.facility ? "Assigned Facility" : "Broadcast Scope"}
             </p>
-            <p className="mt-1.5 text-sm font-semibold text-slate-900">
-              {detail.facility.name}
-            </p>
-            <p className="text-xs text-slate-500">
-              {detail.facility.city} · {detail.facility.address}
-            </p>
+            {detail.facility ? (
+              <>
+                <p className="mt-1.5 text-sm font-semibold text-slate-900">
+                  {detail.facility.name}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {detail.assignedDistanceKm !== null
+                    ? `${detail.assignedDistanceKm} km away · `
+                    : ""}
+                  {detail.facility.city}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1.5 text-sm font-semibold text-slate-900">
+                  {detail.targets.length} Nearby Facility(ies)
+                </p>
+                <p className="text-xs text-slate-500">
+                  Within {detail.searchRadiusKm} km radius
+                </p>
+              </>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -115,6 +131,51 @@ export default async function DonorRequestStatusPage({
             </p>
           </div>
         </div>
+
+        {detail.targets.length > 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Nearby Facilities Notified ({detail.targets.length})
+              </h2>
+              <span className="text-xs text-slate-500">
+                Sorted nearest first · closest acceptance wins
+              </span>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {detail.targets.map((t) => (
+                <div
+                  key={t.id}
+                  className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-slate-900">
+                      {t.facilityName}
+                    </span>
+                    <span className="text-slate-500">
+                      {" "}
+                      · {t.city} ({t.distanceKm} km)
+                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-0.5 text-[11px] font-medium border",
+                      t.status === "ACCEPTED"
+                        ? "bg-teal-50 text-teal-800 border-teal-200"
+                        : t.status === "DECLINED"
+                          ? "bg-rose-50 text-rose-800 border-rose-200"
+                          : t.status === "SUPERSEDED"
+                            ? "bg-slate-100 text-slate-600 border-slate-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200"
+                    )}
+                  >
+                    {t.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100">

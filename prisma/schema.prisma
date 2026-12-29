@@ -72,6 +72,13 @@ enum RequestStatus {
   FULFILLED
 }
 
+enum TargetStatus {
+  PENDING
+  DECLINED
+  ACCEPTED
+  SUPERSEDED
+}
+
 model User {
   id            String        @id @default(cuid())
   clerkId       String        @unique
@@ -80,6 +87,10 @@ model User {
   role          Role
   status        AccountStatus @default(ACTIVE)
   emailVerified Boolean       @default(true)
+  city          String?
+  address       String?
+  latitude      Float?
+  longitude     Float?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -105,9 +116,10 @@ model Facility {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  admin           User             @relation(fields: [adminId], references: [id])
+  admin           User                 @relation(fields: [adminId], references: [id])
   bloodUnits      BloodUnit[]
   requests        BloodRequest[]
+  requestTargets  BloodRequestTarget[]
   donationRecords DonationRecord[]
   donationDrives  DonationDrive[]
 
@@ -180,25 +192,47 @@ model BloodUnit {
 }
 
 model BloodRequest {
-  id            String         @id @default(cuid())
-  requestCode   String         @unique
-  requesterId   String
-  facilityId    String
-  bloodGroup    BloodGroup
-  component     BloodComponent
-  unitsRequired Int
-  urgency       Urgency
-  status        RequestStatus  @default(PENDING)
-  reason        String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                 String         @id @default(cuid())
+  requestCode        String         @unique
+  requesterId        String
+  facilityId         String?
+  bloodGroup         BloodGroup
+  component          BloodComponent
+  unitsRequired      Int
+  urgency            Urgency
+  status             RequestStatus  @default(PENDING)
+  reason             String?
+  searchRadiusKm     Int            @default(50)
+  requesterLat       Float?
+  requesterLng       Float?
+  assignedDistanceKm Float?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  requester     User        @relation(fields: [requesterId], references: [id])
-  facility      Facility    @relation(fields: [facilityId], references: [id])
+  requester     User                 @relation(fields: [requesterId], references: [id])
+  facility      Facility?            @relation(fields: [facilityId], references: [id])
   reservedUnits BloodUnit[]
+  targets       BloodRequestTarget[]
 
   @@index([facilityId, status])
   @@index([requesterId])
+}
+
+model BloodRequestTarget {
+  id            String       @id @default(cuid())
+  requestId     String
+  facilityId    String
+  distanceKm    Float
+  status        TargetStatus @default(PENDING)
+  declineReason String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  request  BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  facility Facility     @relation(fields: [facilityId], references: [id])
+
+  @@unique([requestId, facilityId])
+  @@index([facilityId, status])
 }
 
 model Notification {

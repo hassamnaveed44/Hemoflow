@@ -22,6 +22,10 @@ export async function GET() {
         role: actor.role,
         status: actor.status,
         emailVerified: actor.emailVerified,
+        city: actor.city,
+        address: actor.address,
+        latitude: actor.latitude,
+        longitude: actor.longitude,
         facility: actor.facility,
       },
     });
