@@ -19,6 +19,18 @@ const optionalWeightField = z
     message: "Weight must be between 25 kg and 250 kg.",
   });
 
+const optionalCoordField = (min: number, max: number, label: string) =>
+  z
+    .union([z.coerce.number(), z.literal(""), z.null(), z.undefined()])
+    .transform((val) =>
+      typeof val === "number" && Number.isFinite(val) ? val : null
+    )
+    .refine((val) => val === null || (val >= min && val <= max), {
+      message: `${label} must be between ${min} and ${max}.`,
+    })
+    .optional()
+    .default(null);
+
 export const donorProfileSchema = z.object({
   bloodGroup: z.enum(BLOOD_GROUPS as readonly [BloodGroup, ...BloodGroup[]]),
   weightKg: optionalWeightField,
@@ -26,6 +38,8 @@ export const donorProfileSchema = z.object({
   lastDonationDate: optionalDateField,
   city: z.string().trim().max(80).optional().nullable(),
   address: z.string().trim().max(200).optional().nullable(),
+  latitude: optionalCoordField(-90, 90, "Latitude"),
+  longitude: optionalCoordField(-180, 180, "Longitude"),
 });
 
 export type DonorProfileInput = z.infer<typeof donorProfileSchema>;

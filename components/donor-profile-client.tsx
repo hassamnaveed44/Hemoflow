@@ -11,6 +11,10 @@ import {
   XCircle,
 } from "lucide-react";
 import type { BloodGroup } from "@prisma/client";
+import {
+  LocationPicker,
+  type LocationValue,
+} from "@/components/location-picker";
 import { BLOOD_GROUP_LABELS, cn } from "@/lib/utils";
 import {
   evaluateDonorEligibility,
@@ -26,6 +30,8 @@ export interface DonorProfileSerialized {
   lastDonationDate: string | null;
   city: string | null;
   address: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface ConsentRecordSerialized {
@@ -63,8 +69,19 @@ export function DonorProfileClient({
       ? initialProfile.lastDonationDate.slice(0, 10)
       : ""
   );
-  const [city, setCity] = useState(initialProfile?.city ?? "");
-  const [address, setAddress] = useState(initialProfile?.address ?? "");
+  const [location, setLocation] = useState<LocationValue>({
+    city: initialProfile?.city ?? "",
+    address: initialProfile?.address ?? "",
+    latitude:
+      initialProfile?.latitude !== null && initialProfile?.latitude !== undefined
+        ? String(initialProfile.latitude)
+        : "",
+    longitude:
+      initialProfile?.longitude !== null &&
+      initialProfile?.longitude !== undefined
+        ? String(initialProfile.longitude)
+        : "",
+  });
 
   const [hasSavedProfile, setHasSavedProfile] = useState(Boolean(initialProfile));
   const [hasActiveConsent, setHasActiveConsent] = useState(
@@ -126,8 +143,14 @@ export function DonorProfileClient({
           weightKg: weightKg.trim() === "" ? null : Number(weightKg),
           dateOfBirth: dateOfBirth || null,
           lastDonationDate: lastDonationDate || null,
-          city: city.trim() || null,
-          address: address.trim() || null,
+          city: location.city.trim() || null,
+          address: location.address.trim() || null,
+          latitude:
+            location.latitude.trim() === "" ? null : Number(location.latitude),
+          longitude:
+            location.longitude.trim() === ""
+              ? null
+              : Number(location.longitude),
         }),
       });
 
@@ -323,37 +346,11 @@ export function DonorProfileClient({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="donor-city"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
-              City
-            </label>
-            <input
-              id="donor-city"
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="e.g., Gujrat"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="donor-address"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
-              Area / Address
-            </label>
-            <input
-              id="donor-address"
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="e.g., Model Town, Gujrat"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
+          <div className="sm:col-span-2">
+            <LocationPicker
+              value={location}
+              onChange={setLocation}
+              required={false}
             />
           </div>
         </div>

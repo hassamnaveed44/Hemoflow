@@ -63,8 +63,12 @@ export default async function FacilityRequestDetailsPage({
             <RequestStatusBadge status={detail.status} />
           </div>
           <p className="text-xs text-slate-500">
-            Requested by {detail.requester.name} → Target:{" "}
-            {detail.facility.name}
+            Requested by {detail.requester.name} ·{" "}
+            {detail.myTarget
+              ? `Distance from your facility: ${detail.myTarget.distanceKm} km`
+              : detail.facility
+                ? `Assigned to ${detail.facility.name}`
+                : `Broadcast (${detail.targets.length} nearby facilities)`}
           </p>
         </div>
 
@@ -98,10 +102,12 @@ export default async function FacilityRequestDetailsPage({
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-              Submitted
+              {detail.facility ? "Currently Assigned" : "Search Radius"}
             </p>
             <p className="mt-1.5 text-sm font-semibold text-slate-900">
-              {detail.createdAt.toISOString().slice(0, 10)}
+              {detail.facility
+                ? `${detail.facility.name}${detail.assignedDistanceKm !== null ? ` (${detail.assignedDistanceKm} km)` : ""}`
+                : `${detail.searchRadiusKm} km (${detail.targets.length} notified)`}
             </p>
           </div>
         </div>
@@ -110,7 +116,13 @@ export default async function FacilityRequestDetailsPage({
           requestId={detail.id}
           status={detail.status}
           unitsRequired={detail.unitsRequired}
-          isAddressedFacilityAdmin={detail.isAddressedFacilityAdmin}
+          isAssignedFacilityAdmin={detail.isAssignedFacilityAdmin}
+          canAccept={detail.canAccept}
+          canCloserTakeOver={detail.canCloserTakeOver}
+          canDecline={detail.canDecline}
+          assignedFacilityName={detail.facility?.name ?? null}
+          assignedDistanceKm={detail.assignedDistanceKm}
+          myDistanceKm={detail.myTarget?.distanceKm ?? null}
           totalEligibleStock={detail.totalEligibleStock}
           fefoPreviewUnits={detail.fefoPreviewUnits.map((u) => ({
             ...u,

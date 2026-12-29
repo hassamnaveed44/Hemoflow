@@ -31,6 +31,8 @@ const actorInclude = {
       licenceNo: true,
       city: true,
       address: true,
+      latitude: true,
+      longitude: true,
       verificationStatus: true,
       rejectionReason: true,
     },
@@ -110,6 +112,10 @@ export async function resolveSession(): Promise<SessionResolution> {
     role: user.role,
     status: user.status,
     emailVerified: user.emailVerified,
+    city: user.city,
+    address: user.address,
+    latitude: user.latitude,
+    longitude: user.longitude,
     facility: user.facility,
   };
 

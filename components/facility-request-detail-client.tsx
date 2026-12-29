@@ -23,7 +23,13 @@ export function FacilityRequestDetailClient({
   requestId,
   status,
   unitsRequired,
-  isAddressedFacilityAdmin,
+  isAssignedFacilityAdmin,
+  canAccept,
+  canCloserTakeOver,
+  canDecline,
+  assignedFacilityName,
+  assignedDistanceKm,
+  myDistanceKm,
   totalEligibleStock,
   fefoPreviewUnits,
   reservedUnits,
@@ -31,7 +37,13 @@ export function FacilityRequestDetailClient({
   requestId: string;
   status: RequestStatus;
   unitsRequired: number;
-  isAddressedFacilityAdmin: boolean;
+  isAssignedFacilityAdmin: boolean;
+  canAccept: boolean;
+  canCloserTakeOver: boolean;
+  canDecline: boolean;
+  assignedFacilityName: string | null;
+  assignedDistanceKm: number | null;
+  myDistanceKm: number | null;
   totalEligibleStock: number | null;
   fefoPreviewUnits: UnitPreviewRow[];
   reservedUnits: UnitPreviewRow[];
@@ -42,7 +54,7 @@ export function FacilityRequestDetailClient({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  if (!isAddressedFacilityAdmin) {
+  if (!canAccept && !canDecline && !isAssignedFacilityAdmin) {
     return null;
   }
 
@@ -84,7 +96,17 @@ export function FacilityRequestDetailClient({
         </div>
       ) : null}
 
-      {status === "PENDING" ? (
+      {canCloserTakeOver ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <strong>Closer-Facility Priority:</strong> Currently accepted by{" "}
+          <strong>{assignedFacilityName ?? "another facility"}</strong> (
+          {assignedDistanceKm} km away). Because your facility is closer (
+          <strong>{myDistanceKm} km</strong>), accepting will reserve your units
+          and automatically release their reservation back to stock.
+        </div>
+      ) : null}
+
+      {canAccept || canDecline ? (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
@@ -136,56 +158,64 @@ export function FacilityRequestDetailClient({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
-            <button
-              type="button"
-              disabled={busy || !hasEnoughStock}
-              onClick={() => void callAction("accept")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-teal-800 disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              {busy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              )}
-              Accept &amp; Reserve Units
-            </button>
+            {canAccept ? (
+              <button
+                type="button"
+                disabled={busy || !hasEnoughStock}
+                onClick={() => void callAction("accept")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-teal-800 disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {busy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                {canCloserTakeOver
+                  ? "Claim as Closer Facility & Reserve Units"
+                  : "Accept & Reserve Units"}
+              </button>
+            ) : null}
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void callAction("reject", { reason: "unavailable" })
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
-            >
-              Mark Unavailable
-            </button>
+            {canDecline ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void callAction("reject", { reason: "unavailable" })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                >
+                  Mark Unavailable
+                </button>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setRejectOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
-            >
-              <XCircle className="h-3.5 w-3.5" />
-              Reject with Reason
-            </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setRejectOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  Decline with Reason
+                </button>
+              </>
+            ) : null}
           </div>
 
-          {rejectOpen ? (
+          {rejectOpen && canDecline ? (
             <div className="border-t border-slate-100 pt-4 space-y-3">
               <label
                 htmlFor="reject-reason"
                 className="block text-xs font-medium text-slate-700"
               >
-                Rejection Reason (required · BR-21)
+                Decline Reason (required · other nearby facilities stay open)
               </label>
               <textarea
                 id="reject-reason"
                 rows={2}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Explain why this request cannot be fulfilled..."
+                placeholder="Explain why your facility cannot fulfil this request..."
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
               />
               <div className="flex items-center justify-end gap-2">
@@ -204,7 +234,7 @@ export function FacilityRequestDetailClient({
                   }
                   className="rounded-lg bg-rose-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-50"
                 >
-                  Confirm Rejection
+                  Confirm Decline
                 </button>
               </div>
             </div>
@@ -212,7 +242,8 @@ export function FacilityRequestDetailClient({
         </div>
       ) : null}
 
-      {(status === "ACCEPTED" || status === "FULFILLED") &&
+      {isAssignedFacilityAdmin &&
+      (status === "ACCEPTED" || status === "FULFILLED") &&
       reservedUnits.length > 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">

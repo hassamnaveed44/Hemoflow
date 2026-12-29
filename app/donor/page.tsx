@@ -25,6 +25,7 @@ export default async function DonorPortalPage() {
       orderBy: { createdAt: "desc" },
       include: {
         facility: { select: { name: true, city: true } },
+        _count: { select: { targets: true } },
       },
     }),
   ]);
@@ -153,10 +154,23 @@ export default async function DonorPortalPage() {
                         {req.requestCode}
                       </td>
                       <td className="px-5 py-3.5 text-slate-700">
-                        {req.facility.name}{" "}
-                        <span className="text-slate-400">
-                          ({req.facility.city})
-                        </span>
+                        {req.facility ? (
+                          <>
+                            {req.facility.name}{" "}
+                            <span className="text-slate-400">
+                              (
+                              {req.assignedDistanceKm !== null
+                                ? `${req.assignedDistanceKm} km`
+                                : req.facility.city}
+                              )
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-slate-600">
+                            Broadcast ({req._count.targets} nearby ·{" "}
+                            {req.searchRadiusKm} km)
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3.5">
                         <span className="font-semibold text-rose-700">

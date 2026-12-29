@@ -69,6 +69,10 @@ export async function registerAccount({
         role: input.role as Role,
         status: "ACTIVE",
         emailVerified: true,
+        city: input.city,
+        address: input.address,
+        latitude: input.latitude,
+        longitude: input.longitude,
       },
       select: {
         id: true,
@@ -76,6 +80,9 @@ export async function registerAccount({
         email: true,
         role: true,
         status: true,
+        city: true,
+        latitude: true,
+        longitude: true,
       },
     });
 
@@ -85,7 +92,7 @@ export async function registerAccount({
         action: "USER_REGISTERED",
         entity: "User",
         entityId: user.id,
-        details: { role: user.role },
+        details: { role: user.role, city: input.city },
       },
       tx
     );
@@ -96,8 +103,10 @@ export async function registerAccount({
           data: {
             userId: user.id,
             bloodGroup: input.bloodGroup,
-            city: input.city ?? null,
-            address: input.address ?? null,
+            city: input.city,
+            address: input.address,
+            latitude: input.latitude,
+            longitude: input.longitude,
           },
         });
         await recordAuditLog(
@@ -125,6 +134,8 @@ export async function registerAccount({
         licenceNo: input.licenceNo,
         city: input.city,
         address: input.address,
+        latitude: input.latitude,
+        longitude: input.longitude,
         verificationStatus: "PENDING",
         adminId: user.id,
       },

@@ -8,20 +8,32 @@ import {
 } from "../lib/services/request.service";
 
 /**
- * Real PostgreSQL concurrency integration test (BR-11, BR-14, BR-23).
- * Verifies that parallel accept or fulfil attempts against a single unit
- * allow exactly one winner and never reserve or issue the unit twice.
+ * Real PostgreSQL concurrency + closer-facility priority integration test.
+ * Verifies:
+ * 1) Parallel accept attempts against a single unit allow exactly one winner.
+ * 2) A strictly closer facility accepting an ACCEPTED request releases the farther
+ *    facility's unit back to STORED and reserves its own unit atomically.
+ * 3) Parallel fulfil attempts issue the winning unit exactly once.
  */
 async function runConcurrencyTest() {
   const tag = crypto.randomBytes(4).toString("hex");
-  const adminClerkId = `conc_admin_${tag}`;
-  const requesterClerkId = `conc_req_${tag}`;
 
-  const adminUser = await db.user.create({
+  const farAdmin = await db.user.create({
     data: {
-      clerkId: adminClerkId,
-      name: "Concurrency Admin",
-      email: `conc-admin-${tag}@example.test`,
+      clerkId: `conc_far_${tag}`,
+      name: "Far Hospital Admin",
+      email: `conc-far-${tag}@example.test`,
+      role: "HOSPITAL_ADMIN",
+      status: "ACTIVE",
+      emailVerified: true,
+    },
+  });
+
+  const nearAdmin = await db.user.create({
+    data: {
+      clerkId: `conc_near_${tag}`,
+      name: "Near Hospital Admin",
+      email: `conc-near-${tag}@example.test`,
       role: "HOSPITAL_ADMIN",
       status: "ACTIVE",
       emailVerified: true,
@@ -30,7 +42,7 @@ async function runConcurrencyTest() {
 
   const requesterUser = await db.user.create({
     data: {
-      clerkId: requesterClerkId,
+      clerkId: `conc_req_${tag}`,
       name: "Concurrency Requester",
       email: `conc-req-${tag}@example.test`,
       role: "INDIVIDUAL",
@@ -39,43 +51,83 @@ async function runConcurrencyTest() {
     },
   });
 
-  const facility = await db.facility.create({
+  const farFacility = await db.facility.create({
     data: {
-      name: `Concurrency Hospital ${tag}`,
+      name: `Far Hospital ${tag}`,
       type: "HOSPITAL",
-      licenceNo: `LIC-CONC-${tag}`,
+      licenceNo: `LIC-FAR-${tag}`,
       city: "Gujrat",
-      address: "Test Lane",
+      address: "Far Lane",
+      latitude: 32.65,
+      longitude: 74.15,
       verificationStatus: "VERIFIED",
-      adminId: adminUser.id,
+      adminId: farAdmin.id,
     },
   });
 
-  const actor: AuthenticatedActor = {
-    id: adminUser.id,
-    clerkId: adminUser.clerkId,
-    name: adminUser.name,
-    email: adminUser.email,
+  const nearFacility = await db.facility.create({
+    data: {
+      name: `Near Hospital ${tag}`,
+      type: "HOSPITAL",
+      licenceNo: `LIC-NEAR-${tag}`,
+      city: "Gujrat",
+      address: "Near Lane",
+      latitude: 32.575,
+      longitude: 74.073,
+      verificationStatus: "VERIFIED",
+      adminId: nearAdmin.id,
+    },
+  });
+
+  const makeActor = (
+    user: typeof farAdmin,
+    fac: typeof farFacility
+  ): AuthenticatedActor => ({
+    id: user.id,
+    clerkId: user.clerkId,
+    name: user.name,
+    email: user.email,
     role: "HOSPITAL_ADMIN",
     status: "ACTIVE",
     emailVerified: true,
+    city: fac.city,
+    address: fac.address,
+    latitude: fac.latitude,
+    longitude: fac.longitude,
     facility: {
-      id: facility.id,
-      name: facility.name,
-      type: facility.type,
-      licenceNo: facility.licenceNo,
-      city: facility.city,
-      address: facility.address,
-      verificationStatus: facility.verificationStatus,
+      id: fac.id,
+      name: fac.name,
+      type: fac.type,
+      licenceNo: fac.licenceNo,
+      city: fac.city,
+      address: fac.address,
+      latitude: fac.latitude,
+      longitude: fac.longitude,
+      verificationStatus: fac.verificationStatus,
       rejectionReason: null,
     },
-  };
+  });
+
+  const farActor = makeActor(farAdmin, farFacility);
+  const nearActor = makeActor(nearAdmin, nearFacility);
 
   try {
-    const unit = await db.bloodUnit.create({
+    const farUnit = await db.bloodUnit.create({
       data: {
-        unitCode: `HF-CONC-${tag}-1`,
-        facilityId: facility.id,
+        unitCode: `HF-FAR-${tag}-1`,
+        facilityId: farFacility.id,
+        bloodGroup: "O_NEGATIVE",
+        component: "PACKED_RED_CELLS",
+        collectionDate: new Date(Date.now() - 86400_000),
+        expiryDate: new Date(Date.now() + 10 * 86400_000),
+        status: "STORED",
+      },
+    });
+
+    const nearUnit = await db.bloodUnit.create({
+      data: {
+        unitCode: `HF-NEAR-${tag}-1`,
+        facilityId: nearFacility.id,
         bloodGroup: "O_NEGATIVE",
         component: "PACKED_RED_CELLS",
         collectionDate: new Date(Date.now() - 86400_000),
@@ -88,12 +140,15 @@ async function runConcurrencyTest() {
       data: {
         requestCode: `R-CA-${tag}`,
         requesterId: requesterUser.id,
-        facilityId: facility.id,
+        facilityId: null,
         bloodGroup: "O_NEGATIVE",
         component: "PACKED_RED_CELLS",
         unitsRequired: 1,
         urgency: "CRITICAL",
         status: "PENDING",
+        targets: {
+          create: [{ facilityId: farFacility.id, distanceKm: 12.0 }],
+        },
       },
     });
 
@@ -101,83 +156,112 @@ async function runConcurrencyTest() {
       data: {
         requestCode: `R-CB-${tag}`,
         requesterId: requesterUser.id,
-        facilityId: facility.id,
+        facilityId: null,
         bloodGroup: "O_NEGATIVE",
         component: "PACKED_RED_CELLS",
         unitsRequired: 1,
         urgency: "CRITICAL",
         status: "PENDING",
+        targets: {
+          create: [{ facilityId: farFacility.id, distanceKm: 12.0 }],
+        },
       },
     });
 
-    // 1. Fire two parallel accept attempts competing for the single STORED unit
+    // 1. Parallel accept competition on Far Hospital's single unit
     const acceptResults = await Promise.allSettled([
-      acceptRequestWithFefoReservation(actor, reqA.id),
-      acceptRequestWithFefoReservation(actor, reqB.id),
+      acceptRequestWithFefoReservation(farActor, reqA.id),
+      acceptRequestWithFefoReservation(farActor, reqB.id),
     ]);
-
-    const acceptSuccesses = acceptResults.filter(
-      (r) => r.status === "fulfilled"
-    );
-    const acceptFailures = acceptResults.filter((r) => r.status === "rejected");
-
     assert.equal(
-      acceptSuccesses.length,
+      acceptResults.filter((r) => r.status === "fulfilled").length,
       1,
-      `Expected exactly 1 concurrent accept to succeed, got ${acceptSuccesses.length}`
+      "Expected exactly 1 concurrent accept on single unit to win"
     );
-    assert.equal(acceptFailures.length, 1);
 
-    const winningRequestId =
-      acceptSuccesses[0].status === "fulfilled"
-        ? acceptSuccesses[0].value.request.id
-        : "";
-
-    // 2. Fire three parallel fulfil attempts on the winning request
-    const fulfilResults = await Promise.allSettled([
-      fulfilBloodRequest(actor, winningRequestId),
-      fulfilBloodRequest(actor, winningRequestId),
-      fulfilBloodRequest(actor, winningRequestId),
-    ]);
-
-    const fulfilSuccesses = fulfilResults.filter(
-      (r) => r.status === "fulfilled"
-    );
-    const fulfilFailures = fulfilResults.filter((r) => r.status === "rejected");
-
-    assert.equal(
-      fulfilSuccesses.length,
-      1,
-      `Expected exactly 1 concurrent fulfil to succeed, got ${fulfilSuccesses.length}`
-    );
-    assert.equal(fulfilFailures.length, 2);
-
-    const finalUnit = await db.bloodUnit.findUniqueOrThrow({
-      where: { id: unit.id },
+    // 2. Closer-facility takeover test on Request C
+    const reqC = await db.bloodRequest.create({
+      data: {
+        requestCode: `R-CC-${tag}`,
+        requesterId: requesterUser.id,
+        facilityId: null,
+        bloodGroup: "O_NEGATIVE",
+        component: "PACKED_RED_CELLS",
+        unitsRequired: 1,
+        urgency: "CRITICAL",
+        status: "PENDING",
+        targets: {
+          create: [
+            { facilityId: farFacility.id, distanceKm: 12.0 },
+            { facilityId: nearFacility.id, distanceKm: 2.1 },
+          ],
+        },
+      },
     });
-    assert.equal(finalUnit.status, "ISSUED");
-    assert.equal(finalUnit.requestId, winningRequestId);
+
+    // Reset farUnit to STORED cleanly by creating a fresh unit on farFacility for reqC
+    const farUnit2 = await db.bloodUnit.create({
+      data: {
+        unitCode: `HF-FAR-${tag}-2`,
+        facilityId: farFacility.id,
+        bloodGroup: "O_NEGATIVE",
+        component: "PACKED_RED_CELLS",
+        collectionDate: new Date(Date.now() - 86400_000),
+        expiryDate: new Date(Date.now() + 12 * 86400_000),
+        status: "STORED",
+      },
+    });
+
+    const firstAccept = await acceptRequestWithFefoReservation(farActor, reqC.id);
+    assert.equal(firstAccept.claimMode, "INITIAL_ACCEPT");
+
+    const closerAccept = await acceptRequestWithFefoReservation(nearActor, reqC.id);
+    assert.equal(closerAccept.claimMode, "CLOSER_OVERRIDE");
+    assert.equal(closerAccept.request.facilityId, nearFacility.id);
+
+    // Verify farUnit2 was released back to STORED
+    const releasedFarUnit = await db.bloodUnit.findUniqueOrThrow({
+      where: { id: farUnit2.id },
+    });
+    assert.equal(releasedFarUnit.status, "STORED");
+    assert.equal(releasedFarUnit.requestId, null);
+
+    // 3. Parallel fulfil on reqC by nearActor -> only 1 succeeds
+    const fulfilResults = await Promise.allSettled([
+      fulfilBloodRequest(nearActor, reqC.id),
+      fulfilBloodRequest(nearActor, reqC.id),
+      fulfilBloodRequest(nearActor, reqC.id),
+    ]);
+    assert.equal(
+      fulfilResults.filter((r) => r.status === "fulfilled").length,
+      1,
+      "Expected exactly 1 concurrent fulfil to succeed"
+    );
+
+    const issuedNearUnit = await db.bloodUnit.findUniqueOrThrow({
+      where: { id: nearUnit.id },
+    });
+    assert.equal(issuedNearUnit.status, "ISSUED");
+    assert.equal(issuedNearUnit.requestId, reqC.id);
+    void farUnit;
 
     console.log(
-      "CONCURRENCY TEST PASSED: 1/2 parallel accepts won; 1/3 parallel fulfils won; unit issued exactly once."
+      "CONCURRENCY & CLOSER-PRIORITY TEST PASSED: 1/2 parallel accepts won; closer facility override released farther unit; 1/3 parallel fulfils won."
     );
   } finally {
-    await db.auditLog.deleteMany({
-      where: {
-        OR: [{ userId: adminUser.id }, { userId: requesterUser.id }],
-      },
+    const userIds = [farAdmin.id, nearAdmin.id, requesterUser.id];
+    const facIds = [farFacility.id, nearFacility.id];
+    await db.auditLog.deleteMany({ where: { userId: { in: userIds } } });
+    await db.notification.deleteMany({ where: { userId: { in: userIds } } });
+    await db.bloodUnit.deleteMany({ where: { facilityId: { in: facIds } } });
+    await db.bloodRequestTarget.deleteMany({
+      where: { facilityId: { in: facIds } },
     });
-    await db.notification.deleteMany({
-      where: {
-        OR: [{ userId: adminUser.id }, { userId: requesterUser.id }],
-      },
+    await db.bloodRequest.deleteMany({
+      where: { requesterId: requesterUser.id },
     });
-    await db.bloodUnit.deleteMany({ where: { facilityId: facility.id } });
-    await db.bloodRequest.deleteMany({ where: { facilityId: facility.id } });
-    await db.facility.deleteMany({ where: { id: facility.id } });
-    await db.user.deleteMany({
-      where: { id: { in: [adminUser.id, requesterUser.id] } },
-    });
+    await db.facility.deleteMany({ where: { id: { in: facIds } } });
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
     await db.$disconnect();
   }
 }

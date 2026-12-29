@@ -1,36 +1,38 @@
 import { describe, expect, it } from "vitest";
+import { calculateDistanceKm } from "../lib/config/locations";
 import { ServiceError } from "../lib/validators/admin";
 import {
   createRequestSchema,
+  evaluateCloserFacilityClaim,
+  filterAndSortNearbyFacilities,
   rejectRequestSchema,
   selectFefoEligibleUnitIds,
   validateRequestTransition,
 } from "../lib/validators/requests";
 
-describe("Emergency Request & FEFO Rules", () => {
-  it("validates createRequestSchema constraints (BR-17)", () => {
+describe("Emergency Broadcast Request, Distance & FEFO Rules", () => {
+  it("validates createRequestSchema constraints for broadcast requests", () => {
     expect(
       createRequestSchema.safeParse({
-        facilityId: "fac_1",
         bloodGroup: "O_NEGATIVE",
         component: "PACKED_RED_CELLS",
         unitsRequired: 0,
         urgency: "CRITICAL",
+        searchRadiusKm: 50,
       }).success
     ).toBe(false);
 
-    expect(
-      createRequestSchema.safeParse({
-        facilityId: "fac_1",
-        bloodGroup: "O_NEGATIVE",
-        component: "PACKED_RED_CELLS",
-        unitsRequired: 2,
-        urgency: "CRITICAL",
-      }).success
-    ).toBe(true);
+    const parsed = createRequestSchema.safeParse({
+      bloodGroup: "O_NEGATIVE",
+      component: "PACKED_RED_CELLS",
+      unitsRequired: 2,
+      urgency: "CRITICAL",
+      searchRadiusKm: 25,
+    });
+    expect(parsed.success).toBe(true);
   });
 
-  it("requires a non-empty reason when rejecting a request (BR-21)", () => {
+  it("requires a non-empty reason when declining a request (BR-21)", () => {
     expect(rejectRequestSchema.safeParse({ reason: " " }).success).toBe(false);
     expect(
       rejectRequestSchema.safeParse({ reason: "unavailable" }).success
@@ -56,6 +58,47 @@ describe("Emergency Request & FEFO Rules", () => {
     ).toThrowError(ServiceError);
     expect(() =>
       validateRequestTransition("FULFILLED", "REJECTED")
+    ).toThrowError(ServiceError);
+  });
+
+  it("computes Haversine distance, filters by radius, excludes own facility, and sorts nearest-first", () => {
+    const origin = { latitude: 32.578, longitude: 74.071 }; // Gujrat Model Town
+    const dZero = calculateDistanceKm(
+      origin.latitude,
+      origin.longitude,
+      origin.latitude,
+      origin.longitude
+    );
+    expect(dZero).toBe(0);
+
+    const facilities = [
+      { id: "self", city: "Gujrat", latitude: 32.578, longitude: 74.071 },
+      { id: "far_lahore", city: "Lahore", latitude: 31.5204, longitude: 74.3587 },
+      { id: "near_alshifa", city: "Gujrat", latitude: 32.5812, longitude: 74.0825 },
+      { id: "nearest_gch", city: "Gujrat", latitude: 32.5731, longitude: 74.075 },
+    ];
+
+    const nearby50 = filterAndSortNearbyFacilities(origin, facilities, 50, "self");
+    expect(nearby50.map((f) => f.id)).toEqual(["nearest_gch", "near_alshifa"]);
+    expect(nearby50[0].distanceKm).toBeLessThan(nearby50[1].distanceKm);
+  });
+
+  it("prioritizes strictly closer facility when request is already ACCEPTED", () => {
+    expect(evaluateCloserFacilityClaim("PENDING", null, 12)).toBe(
+      "INITIAL_ACCEPT"
+    );
+    expect(evaluateCloserFacilityClaim("ACCEPTED", 12, 3)).toBe(
+      "CLOSER_OVERRIDE"
+    );
+
+    expect(() =>
+      evaluateCloserFacilityClaim("ACCEPTED", 3, 12)
+    ).toThrowError(/closer or equal-distance/i);
+    expect(() =>
+      evaluateCloserFacilityClaim("ACCEPTED", 5, 5)
+    ).toThrowError(/closer or equal-distance/i);
+    expect(() =>
+      evaluateCloserFacilityClaim("FULFILLED", 3, 1)
     ).toThrowError(ServiceError);
   });
 

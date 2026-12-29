@@ -38,8 +38,8 @@ export default async function FacilityRequestsPage() {
               Facility Requests Queue
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Review incoming blood requests addressed to {facility?.name}, or
-              track outgoing requests raised to partner facilities.
+              Review nearby broadcast requests matching {facility?.name}, or
+              track outgoing requests broadcast to partner facilities.
             </p>
           </div>
           {isVerified ? (
@@ -48,7 +48,7 @@ export default async function FacilityRequestsPage() {
               className="inline-flex items-center gap-1.5 self-start rounded-lg bg-rose-700 px-4 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-rose-800"
             >
               <Plus className="h-3.5 w-3.5" />
-              Request Another Facility
+              Broadcast New Request
             </Link>
           ) : null}
         </div>
@@ -73,16 +73,16 @@ export default async function FacilityRequestsPage() {
             <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Incoming Requests ({incoming.length})
+                  Incoming Nearby Requests ({incoming.length})
                 </h2>
                 <span className="text-xs text-slate-500">
-                  Sorted by pending status &amp; newest first
+                  Closer facilities can claim ACCEPTED requests before fulfilment
                 </span>
               </div>
 
               {incoming.length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-500">
-                  No incoming requests addressed to your facility yet.
+                  No incoming nearby requests right now.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -91,6 +91,7 @@ export default async function FacilityRequestsPage() {
                       <tr>
                         <th className="px-5 py-3 font-medium">Code</th>
                         <th className="px-5 py-3 font-medium">Requester</th>
+                        <th className="px-5 py-3 font-medium">Distance</th>
                         <th className="px-5 py-3 font-medium">
                           Blood &amp; Units
                         </th>
@@ -102,38 +103,67 @@ export default async function FacilityRequestsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {incoming.map((req) => (
-                        <tr key={req.id} className="hover:bg-slate-50/70">
-                          <td className="px-5 py-3.5 font-mono font-semibold text-slate-900">
-                            {req.requestCode}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-700">
-                            {req.requester.name}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <span className="font-semibold text-rose-700">
-                              {BLOOD_GROUP_LABELS[req.bloodGroup]}
-                            </span>{" "}
-                            · {COMPONENT_LABELS[req.component]} (
-                            {req.unitsRequired})
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <UrgencyBadge urgency={req.urgency} />
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <RequestStatusBadge status={req.status} />
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <Link
-                              href={`/facility/requests/${req.id}`}
-                              className="inline-flex items-center gap-1 font-medium text-rose-700 hover:underline"
-                            >
-                              Open
-                              <ArrowRight className="h-3 w-3" />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
+                      {incoming.map((req) => {
+                        const myTarget = facility
+                          ? req.targets.find(
+                              (t) => t.facilityId === facility.id
+                            )
+                          : null;
+                        const isCloserOverride =
+                          req.status === "ACCEPTED" &&
+                          facility &&
+                          req.facilityId !== facility.id &&
+                          myTarget &&
+                          req.assignedDistanceKm !== null &&
+                          myTarget.distanceKm < req.assignedDistanceKm;
+
+                        return (
+                          <tr key={req.id} className="hover:bg-slate-50/70">
+                            <td className="px-5 py-3.5 font-mono font-semibold text-slate-900">
+                              {req.requestCode}
+                            </td>
+                            <td className="px-5 py-3.5 text-slate-700">
+                              {req.requester.name}
+                            </td>
+                            <td className="px-5 py-3.5 font-mono text-teal-800">
+                              {myTarget ? `${myTarget.distanceKm} km` : "—"}
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <span className="font-semibold text-rose-700">
+                                {BLOOD_GROUP_LABELS[req.bloodGroup]}
+                              </span>{" "}
+                              · {COMPONENT_LABELS[req.component]} (
+                              {req.unitsRequired})
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <UrgencyBadge urgency={req.urgency} />
+                            </td>
+                            <td className="px-5 py-3.5 space-y-1">
+                              <RequestStatusBadge status={req.status} />
+                              {isCloserOverride ? (
+                                <p className="text-[10px] font-medium text-amber-800">
+                                  You are closer than {req.assignedDistanceKm}{" "}
+                                  km
+                                </p>
+                              ) : null}
+                              {myTarget?.status === "DECLINED" ? (
+                                <p className="text-[10px] text-slate-400">
+                                  Declined by you
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="px-5 py-3.5 text-right">
+                              <Link
+                                href={`/facility/requests/${req.id}`}
+                                className="inline-flex items-center gap-1 font-medium text-rose-700 hover:underline"
+                              >
+                                Open
+                                <ArrowRight className="h-3 w-3" />
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -153,7 +183,7 @@ export default async function FacilityRequestsPage() {
                       <tr>
                         <th className="px-5 py-3 font-medium">Code</th>
                         <th className="px-5 py-3 font-medium">
-                          Target Facility
+                          Target / Assigned
                         </th>
                         <th className="px-5 py-3 font-medium">
                           Blood &amp; Units
@@ -171,7 +201,9 @@ export default async function FacilityRequestsPage() {
                             {req.requestCode}
                           </td>
                           <td className="px-5 py-3.5 text-slate-700">
-                            {req.facility.name}
+                            {req.facility
+                              ? `${req.facility.name}${req.assignedDistanceKm !== null ? ` (${req.assignedDistanceKm} km)` : ""}`
+                              : `Broadcast (${req.targets.length} nearby · ${req.searchRadiusKm} km)`}
                           </td>
                           <td className="px-5 py-3.5">
                             <span className="font-semibold text-rose-700">

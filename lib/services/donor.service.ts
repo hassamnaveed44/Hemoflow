@@ -76,6 +76,8 @@ export async function upsertDonorProfileForActor(
         lastDonationDate: input.lastDonationDate,
         city: input.city?.trim() || null,
         address: input.address?.trim() || null,
+        latitude: input.latitude,
+        longitude: input.longitude,
       },
       update: {
         bloodGroup: input.bloodGroup,
@@ -84,6 +86,19 @@ export async function upsertDonorProfileForActor(
         lastDonationDate: input.lastDonationDate,
         city: input.city?.trim() || null,
         address: input.address?.trim() || null,
+        latitude: input.latitude,
+        longitude: input.longitude,
+      },
+    });
+
+    await tx.user.update({
+      where: { id: actor.id },
+      data: {
+        ...(input.city?.trim() ? { city: input.city.trim() } : {}),
+        ...(input.address?.trim() ? { address: input.address.trim() } : {}),
+        ...(input.latitude !== null && input.longitude !== null
+          ? { latitude: input.latitude, longitude: input.longitude }
+          : {}),
       },
     });
 
