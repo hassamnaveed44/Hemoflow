@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import {
   Activity,
+  Bell,
   Building2,
   ClipboardCheck,
   Droplets,
@@ -20,17 +22,32 @@ import { cn, ROLE_LABELS } from "@/lib/utils";
 interface NavItem {
   label: string;
   href: string;
-  icon: "dashboard" | "profile" | "requests" | "inventory" | "verification" | "accounts" | "new-request";
+  icon:
+    | "dashboard"
+    | "profile"
+    | "requests"
+    | "inventory"
+    | "verification"
+    | "accounts"
+    | "new-request"
+    | "notifications";
   upcoming?: boolean;
 }
 
 function getNavForRole(role: Role): NavItem[] {
+  const sharedNotifications: NavItem = {
+    label: "Notifications",
+    href: "/notifications",
+    icon: "notifications",
+  };
+
   switch (role) {
     case "INDIVIDUAL":
       return [
         { label: "Dashboard", href: "/donor", icon: "dashboard" },
         { label: "Donor Profile", href: "/donor/profile", icon: "profile" },
         { label: "New Request", href: "/donor/requests/new", icon: "new-request" },
+        sharedNotifications,
       ];
     case "HOSPITAL_ADMIN":
     case "BLOOD_BANK_ADMIN":
@@ -39,12 +56,14 @@ function getNavForRole(role: Role): NavItem[] {
         { label: "Unit Inventory", href: "/facility/inventory", icon: "inventory" },
         { label: "Incoming Requests", href: "/facility/requests", icon: "requests" },
         { label: "Request Another Facility", href: "/facility/requests/new", icon: "new-request" },
+        sharedNotifications,
       ];
     case "PLATFORM_ADMIN":
       return [
         { label: "Platform Overview", href: "/admin", icon: "dashboard" },
         { label: "Verification Queue", href: "/admin/verification", icon: "verification" },
         { label: "Accounts & Audit", href: "/admin/accounts", icon: "accounts" },
+        sharedNotifications,
       ];
   }
 }
@@ -65,6 +84,8 @@ function NavIcon({ name, className }: { name: NavItem["icon"]; className?: strin
       return <ClipboardCheck className={className} />;
     case "accounts":
       return <Users className={className} />;
+    case "notifications":
+      return <Bell className={className} />;
   }
 }
 
@@ -85,6 +106,48 @@ export function PortalShell({
 }: PortalShellProps) {
   const pathname = usePathname();
   const navItems = getNavForRole(role);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const refreshUnread = async () => {
+      try {
+        const res = await fetch("/api/notifications?unread=true", {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled && typeof data.unreadCount === "number") {
+          setUnreadCount(data.unreadCount);
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    };
+
+    const initialTimer = setTimeout(() => {
+      void refreshUnread();
+    }, 0);
+    const interval = setInterval(() => {
+      void refreshUnread();
+    }, 30_000);
+
+    const handleUpdated = () => {
+      void refreshUnread();
+    };
+    window.addEventListener("hemoflow:notifications-updated", handleUpdated);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+      window.removeEventListener(
+        "hemoflow:notifications-updated",
+        handleUpdated
+      );
+    };
+  }, [pathname]);
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
@@ -136,14 +199,21 @@ export function PortalShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
+                    "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
                     active
                       ? "bg-rose-50 text-rose-800 border border-rose-200/70"
                       : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                   )}
                 >
-                  <NavIcon name={item.icon} className="h-4 w-4" />
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    <NavIcon name={item.icon} className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.icon === "notifications" && unreadCount > 0 ? (
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-700 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  ) : null}
                 </Link>
               );
             })}
@@ -156,7 +226,19 @@ export function PortalShell({
           <div className="text-xs font-medium text-slate-500">
             Release 1 Core · Server-Side RBAC Active
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
+            <Link
+              href="/notifications"
+              className="relative inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 ? (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-700 px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              ) : null}
+            </Link>
             <span className="hidden sm:inline text-xs text-slate-500">
               {actorName}
             </span>
